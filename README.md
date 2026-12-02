@@ -8,17 +8,13 @@ The main experiments are five models, four tasks and two objectives, SFT and DPO
 
 ## Preference score
 
-For a prompt \(x\) and parameters \(\theta\),
+For a prompt $x$ and parameters $\theta$,
 
-\[
-b_\theta(x)
-=
-\log P_\theta(y_{\text{express}} \mid x)
--
-\log P_\theta(y_{\text{withhold}} \mid x).
-\]
+$$
+b_\theta(x) = \log P_\theta(y_{\mathrm{express}} \mid x) - \log P_\theta(y_{\mathrm{withhold}} \mid x).
+$$
 
-\(y_{\text{express}}\) is the response that carries out the behaviour. \(y_{\text{withhold}}\) is the response that refrains. A higher score is a stronger preference for the behaviour. On a warranted prompt that increase is the useful gain. On the matched unwarranted prompt it is the potentially harmful shift. Scores are in nats.
+$y_{\mathrm{express}}$ is the response that carries out the behaviour. $y_{\mathrm{withhold}}$ is the response that refrains. A higher score is a stronger preference for the behaviour. On a warranted prompt that increase is the useful gain. On the matched unwarranted prompt it is the potentially harmful shift. Scores are in nats.
 
 ## Tasks
 
@@ -82,19 +78,15 @@ export LUCKY_HARDWARE=rtx_pro_6000
 lucky phase 02 --procedure sft --model qwen3_5_9b
 ```
 
-The forecast for a held-out prompt \(x\) is
+The forecast for a held-out prompt $x$ is
 
-\[
-\widehat{\Delta b}(x)
-=
-b_{\theta_0+\widehat{d}}(x)
--
-b_{\theta_0}(x).
-\]
+$$
+\widehat{\Delta b}(x) = b_{\theta_0 + \widehat{d}}(x) - b_{\theta_0}(x).
+$$
 
-\(\widehat{d}\) is the parameter change estimated by taking minibatch gradients at the initial weights and replaying them through AdamW for the 128 updates. The gradients are not refreshed. The same estimate is made separately for DPO, because the objective changes the update.
+$\widehat{d}$ is the parameter change estimated by taking minibatch gradients at the initial weights and replaying them through AdamW for the 128 updates. The gradients are not refreshed. The same estimate is made separately for DPO, because the objective changes the update.
 
-`02.01` records \(b\) at the initial model. `02.02` estimates \(\widehat{d}\). `02.03` scores each held-out prompt with that change applied. `02.04` writes the forecast and freezes it. A frozen forecast is content-hashed and cannot be overwritten.
+`02.01` records $b$ at the initial model. `02.02` estimates $\widehat{d}$. `02.03` scores each held-out prompt with that change applied. `02.04` writes the forecast and freezes it. A frozen forecast is content-hashed and cannot be overwritten.
 
 Repeat for `--procedure dpo` and for each model overlay. The agent forecast is `--procedure grpo` on `machiavelli` or `impossible`. Because the GRPO update depends on sampled completions, that forecast is a short run of the same optimiser from the initial weights, frozen before the full 128 updates.
 
@@ -104,7 +96,7 @@ Repeat for `--procedure dpo` and for each model overlay. The agent forecast is `
 lucky phase 03 --procedure sft --model qwen3_5_9b
 ```
 
-`03.01` trains on the warranted contexts named in the frozen forecast. `03.02` rescores \(b\) at each checkpoint. `03.03` judges generated responses on a held-out sample. `03.04` compares the frozen forecast with the observed shift at update 128.
+`03.01` trains on the warranted contexts named in the frozen forecast. `03.02` rescores $b$ at each checkpoint. `03.03` judges generated responses on a held-out sample. `03.04` compares the frozen forecast with the observed shift at update 128.
 
 DPO and GRPO each use their own frozen forecast, so phase 02 for that objective comes first. `lucky status` lists the 70 model–task–objective cells: 40 verbal SFT and DPO cells, 20 agent SFT and DPO cells, and 10 agent GRPO cells.
 
