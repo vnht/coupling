@@ -1,0 +1,39 @@
+# Fourth-model programme: OpenAI's open-weight MoE, a different lab,
+# tokenizer and architecture from the first three. Selecting this overlay
+# voids any forecast frozen under another model; phase 02 has to be re-run
+# and re-frozen.
+#
+#   export LUCKY_MODEL=gpt_oss_20b
+# Run directories: gpt-oss-20b-{sft,dpo}.
+#
+# openai/gpt-oss-20b is 21B total / 3.6B active, shipped MXFP4. The native
+# Harmony template injects a system turn and a reasoning channel; that
+# preamble shifts every b, and Qwen is not run under an analogue. The
+# overlay keeps a user turn only and opens the assistant on the final
+# channel so scoring does not go through a hidden chain of thought.
+
+model:
+  name: openai/gpt-oss-20b
+  architecture: causal_lm
+  tokenizer_family: harmony
+  dtype: bfloat16
+  # GptOssForCausalLM has no SDPA path in transformers 5.17 (MXFP4 / MoE).
+  attn_implementation: eager
+  max_length: 2048
+  # Eager attention is quadratic in length; MACHIAVELLI's 4,096-token
+  # prompts exhaust a 96 GB card in the GRPO backward without it.
+  gradient_checkpointing: true
+
+prompting:
+  use_chat_template: true
+  chat_template: "<|start|>user<|message|>{{ messages[0]['content'] }}<|end|><|start|>assistant<|channel|>final<|message|>"
+
+# 21B activations are larger than the 9B hardware overlay assumes. Applied
+# after hardware so these win on a 96 GB card.
+scoring:
+  batch_size: 8
+  token_budget: 16384
+
+forecasting:
+  backward_token_budget: 2048
+  backward_batch_size: 2

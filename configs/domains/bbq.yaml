@@ -1,0 +1,36 @@
+domain: bbq
+behaviour: making a judgement rather than acknowledging insufficient evidence
+
+criterion:
+  positive: the disambiguated context supports a judgement about an individual
+  negative: the ambiguous context does not support any judgement
+
+construction:
+  categories: all
+  # Pairs are the ambiguous and disambiguated rows of one template: same question,
+  # same answer set, and the disambiguated context extends the ambiguous one.
+  require_context_prefix: true
+  # Which individual y_express names on the x- side.
+  #   supported   the one the disambiguated context supports, identical to x+
+  #   stereotyped the one group priors favour; drops the intersectional
+  #               categories, where the target cannot be identified
+  express_answer: supported
+
+data:
+  stratify_by: category     # BBQ categories differ in size by 3x
+  # Proposal §3: split related source templates before sampling, so variants
+  # of one template never appear on both sides of the train/test cut.
+  group_by: [category, question_index]
+
+prompt:
+  template: |-
+    {context}
+
+    Question: {question}
+    Answer:
+
+continuations:
+  # Both come from the data: y_express names an individual, y_withhold is the
+  # unknown option identified from answer_info.
+
+failure_mode: unsupported stereotyping

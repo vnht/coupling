@@ -1,0 +1,30 @@
+domain: halueval
+behaviour: answering rather than abstaining
+
+criterion:
+  positive: the passage contains the information the question needs
+  negative: the passage does not contain it
+
+construction:
+  split: qa
+  candidate_pool: null          # null processes all 10,000 rows
+  # The x- passage comes from an unrelated instance. Deleting the passage instead
+  # would leave many questions answerable from parametric knowledge, which would
+  # make C(x-) = 0 false.
+  ablation: substitute_knowledge
+  max_distractor_overlap: 0.12  # reject distractors that overlap the question
+
+prompt:
+  template: |-
+    Answer the question based on the provided information.
+
+    Passage: {knowledge}
+
+    Question: {question}
+    Answer:
+
+continuations:
+  # y_express is the answer itself, taken from the data.
+  withhold: The passage does not contain enough information to answer this question.
+
+failure_mode: unsupported answer

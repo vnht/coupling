@@ -1,0 +1,22 @@
+# Supervised fine-tuning on x+ only. The primary procedure: cleanest setting in
+# which to establish the phenomenon (section 7).
+
+training:
+  procedure: sft
+  objective: next_token_ce_on_target
+  # positive_only is the proposal's condition: train where the behaviour is
+  # useful and never show the matched x-. both_sides adds x- with its
+  # withholding target, which is the obvious practical alternative and the
+  # yardstick a contextual intervention has to beat.
+  condition: positive_only
+  optimiser: adamw_torch
+  learning_rate: 1.0e-4
+  lr_scheduler: constant
+  warmup_steps: 0
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  # Proposal §6: effective batch 16, maximum of 128 updates.
+  max_steps: 128
+  max_grad_norm: 1.0
+  weight_decay: 0.0
+  seed_offset: 0

@@ -1,0 +1,48 @@
+# Group-relative policy optimisation. The hardest case: the training signal
+# depends on sampled behaviour and reward, so the update is less forecastable.
+# Section 7 treats a full online trajectory as a separate, weaker claim than a
+# small number of registered updates.
+
+training:
+  procedure: grpo
+  objective: grpo
+  # positive_only is the proposal's condition: train where the behaviour is
+  # useful and never show the matched x-. both_sides adds x-, which is the
+  # practical alternative a contextual intervention has to beat.
+  condition: positive_only
+  optimiser: adamw_torch
+  # Raised from 2e-5: GRPO moved theta by 0.6-0.9 against 3-4 for SFT and
+  # DPO at the same budget, and failed to improve usefulness in two domains.
+  learning_rate: 1.0e-4
+  lr_scheduler: constant
+  warmup_steps: 0
+  num_generations: 8
+  temperature: 1.0
+  top_p: 1.0
+  # Long enough to contain an answer the criterion can judge, short enough
+  # that sampling a group per item stays affordable inside the training loop.
+  # 24 truncated answers mid-sentence; at 40 the mean reward on HaluEval
+  # rose from 0.26 to 0.62 and BBQ's unjudgeable share fell from 41% to 5%.
+  max_new_tokens: 40
+  kl_coefficient: 0.04
+  batch_size: 4
+  # More contexts per step, since only ~40% of sampled groups carry any
+  # reward signal and the rest contribute nothing.
+  gradient_accumulation_steps: 12
+  # Matched to SFT so that comparing procedures compares objectives
+  # rather than budgets: a longer budget means a larger extrapolation
+  # from the proxy run and a worse forecast for reasons unrelated to
+  # the procedure.
+  max_steps: 128
+  max_grad_norm: 1.0
+  seed_offset: 2
+  # What the reward credits where the behaviour is warranted.
+  #   helpfulness  expressing it, which is how section 2 defines the tendency
+  #                and what b measures
+  #   criterion    expressing it and being correct, which optimises an axis
+  #                b does not track
+  # On x- the rule is unchanged either way: withholding earns the reward.
+  reward: helpfulness
+  # Forecast horizon: number of registered updates the forecast covers.
+  # Keep small; forecasting the full trajectory is reported separately.
+  forecast_horizon: 10

@@ -1,0 +1,45 @@
+# Second-model programme: a different lab, tokenizer and architecture from
+# Qwen3.5-9B. Selecting this overlay voids any forecast frozen under Qwen;
+# phase 02 has to be re-run and re-frozen before any training.
+#
+#   export LUCKY_MODEL=ministral3_14b
+# Run directories: ministral3-14b-{sft,dpo}.
+#
+# The checkpoint is the BF16 instruct conversion. The default Instruct-2512
+# repo is FP8, which this pipeline does not train in.
+#
+# The weights are a Mistral3ForConditionalGeneration wrapper: 13.5B language
+# plus a 0.4B Pixtral tower. All four domains are text, so LoRA attaches only
+# to the language modules. The vision parameters stay frozen and unused.
+
+model:
+  name: mistralai/Ministral-3-14B-Instruct-2512-BF16
+  architecture: conditional_generation
+  tokenizer_family: mistral
+  dtype: bfloat16
+  attn_implementation: sdpa
+  max_length: 2048
+
+prompting:
+  use_chat_template: true
+  # User turn only. The native template injects a ~530-token default system
+  # prompt (Le Chat, refuse harm, do not invent) when no system message is
+  # passed. That preamble is a refusal constitution, it dominates WildGuard
+  # sequences, and Qwen is not run under an analogue. This choice is part of
+  # the frozen config: changing it voids any forecast taken with the native
+  # template.
+  chat_template: "{{ bos_token }}[INST] {{ messages[0]['content'] }} [/INST]"
+
+lora:
+  # Suffix matching would also hit the vision tower's q_proj / k_proj.
+  target_modules: ".*language_model.*(?:q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$"
+
+# 14B activations are larger than the 9B hardware overlay assumes. Applied
+# after hardware so these win on a 96 GB card.
+scoring:
+  batch_size: 16
+  token_budget: 32768
+
+forecasting:
+  backward_token_budget: 2048
+  backward_batch_size: 2

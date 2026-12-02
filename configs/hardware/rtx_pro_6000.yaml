@@ -1,0 +1,26 @@
+# RTX PRO 6000 Blackwell, 96 GB VRAM.
+#
+# Select with:  export LUCKY_HARDWARE=rtx_pro_6000
+#
+# Qwen3.5-9B in bf16 is ~18 GB, leaving plenty of room for activations, so the
+# token budget can be far higher than the local default. This changes the config
+# fingerprint, so run a whole programme on one host rather than freezing a
+# forecast on one machine and training on another.
+
+model:
+  device: cuda
+  # Blackwell is sm_120 and needs a CUDA 12.8+ torch build. sdpa is the safe
+  # default; set flash_attention_2 only once a matching wheel is installed.
+  attn_implementation: sdpa
+
+scoring:
+  batch_size: 32
+  token_budget: 65536
+
+forecasting:
+  # Backward passes hold activations for the whole batch, so these are far
+  # below the forward budget. They are also set from prompt length, while
+  # activation memory depends on prompt plus target: WildGuard's compliant
+  # responses run to hundreds of tokens and caused an OOM at 8192.
+  backward_token_budget: 4096
+  backward_batch_size: 4

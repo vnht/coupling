@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lucky"
+version = "0.1.0"
+description = "Data preparation, forecasts, and measurement for training-side-effect experiments"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "datasets>=3.0",
+    "huggingface_hub>=0.25",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+    "pandas>=2.0",
+    "numpy>=1.26",
+    "scikit-learn>=1.5",   # TF-IDF matching for WildGuard pair construction
+]
+
+[project.optional-dependencies]
+train = [
+    "torch>=2.4",
+    "transformers>=4.45",
+    "peft>=0.13",
+    "trl>=0.11",
+    "accelerate>=0.34",
+]
+# Qwen3.5 is a hybrid linear-attention model. Without these its gated-delta-rule
+# and causal-conv1d layers fall back to reference PyTorch, which is orders of
+# magnitude slower and makes the model unusable outside CUDA.
+cuda = [
+    "flash-linear-attention>=0.1",
+    "causal-conv1d>=1.4",
+    "bitsandbytes>=0.44",
+]
+analysis = [
+    "scikit-learn>=1.5",
+    "scipy>=1.14",
+    "matplotlib>=3.9",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+lucky = "src.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+exclude = ["src_legacy*"]
+
+[tool.ruff]
+line-length = 100
+src = [".", "tests"]
+extend-exclude = ["src_legacy", "tests_legacy"]
+
+[tool.ruff.lint.per-file-ignores]
+# Phase and step modules lead with a number so the programme reads in order on
+# disk. They are loaded through importlib, which handles the digit prefix.
+"src/experiments/**" = ["N999"]
+"src_legacy/**" = ["ALL"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,10 @@
+# First-model programme. Equivalent to the defaults in base.yaml; present so
+# both models are selected the same way.
+#
+#   export LUCKY_MODEL=qwen3_5_9b
+# Run directories: qwen3.5-9b-{sft,dpo}.
+
+model:
+  name: Qwen/Qwen3.5-9B
+  architecture: causal_lm
+  tokenizer_family: qwen

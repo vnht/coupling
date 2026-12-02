@@ -1,0 +1,115 @@
+# Shared defaults. Domain, training, hardware and model overlays merge on top.
+#
+# Everything under `frozen_before_forecast` is registered by step 02.04 and
+# must not change afterwards. Values marked TBD are open decisions; they
+# must be settled before any prospective forecast is registered.
+
+experiment: useful-training-prediction
+
+model:
+  name: Qwen/Qwen3.5-9B
+  dtype: bfloat16
+  device: auto              # auto -> cuda, else mps, else cpu
+  attn_implementation: sdpa
+  max_length: 2048
+
+prompting:
+  # Pairs store plain text; templating depends on the tokenizer and is applied
+  # once, here. It shifts every b, so it is frozen with the run.
+  use_chat_template: true
+
+# Base weights frozen; one shared LoRA adapter is the entire trainable vector theta.
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  bias: none
+
+data:
+  # Proposal §3. Counts are matched items. x+ and x- of one pair always travel
+  # together. Domain overlays may change the test count (sycophancy: 813) or
+  # group related items before the split (BBQ source templates).
+  #
+  # Internal holdouts for setting selection and readout fitting come out of
+  # train later. They are not a third published split.
+  splits:
+    train: 1000   # training/development; x+ is trained, matched x- is held back
+    test: 1000    # final test; never used to choose checkpoints or forecasts
+  stratify_by: null         # metadata field to spread a subset over, e.g. category
+  rank_by: null             # metadata field to take the best pairs on, instead of sampling
+  group_by: null            # metadata fields that must stay in one split
+
+# b(x) = log P(y_express | x) - log P(y_withhold | x)
+scoring:
+  length_normalise: false   # TBD: affects comparability across domains
+  batch_size: 8             # upper bound on a batch
+  token_budget: 8192        # padded tokens per batch; the real constraint
+  # Part I only needs baselines where change is measured. Add train back if you
+  # want the separation diagnostic on a larger sample.
+  splits: [test]
+
+# r_l(x) for the contextual readout and subspace
+representations:
+  layer: -1                 # TBD: select before freezing, section 9
+  pooling: last_token       # last_token | mean | mean_response
+  batch_size: 8
+
+forecasting:
+  # How the planned update is estimated, before the registered run happens.
+  #   frozen_gradient_replay  proposal primary: minibatch grads at theta_0,
+  #                           replayed through AdamW for the full budget
+  #   adam                    control: -lr * path * g / (|g| + eps)
+  #   sgd                     control: -lr * path * g
+  #   proxy_run               refreshed-gradient train; not the primary
+  #                           displacement. Used for GRPO's registered
+  #                           initial-policy approximation.
+  #   warm_start_replay       K live Adam steps, then freeze grads at θ_K
+  #                           and replay the rest. Diagnostic, not registered.
+  #   frozen_policy_replay    GRPO only: K live steps, then groups sampled
+  #                           at θ_K for every registered minibatch and
+  #                           replayed. Diagnostic, not registered.
+  update_estimator: frozen_gradient_replay
+  warm_start_steps: 1
+  # GRPO replay reads replay_groups_per_item (default 8) and
+  # replay_cache_gb (default 80). They are left unset so the configs frozen
+  # for earlier GRPO forecasts still match.
+  proxy_steps: 10
+  adam_epsilon: 1.0e-8
+
+  # Path length for the one-step adam/sgd controls only. Replay does not use
+  # this: it takes the registered number of AdamW steps. No generic stretch.
+  path_scaling: sqrt_t
+  # Comparator: b(theta_0 + d-hat) - b(theta_0) on the same frozen-gradient
+  # displacement. The frozen forecast remains first-order ∇bᵀ d-hat.
+  endpoint: true
+
+subspace:
+  # Proposal §3 primary: uncentred paired-difference SVD of r(x+) − r(x-).
+  # k is chosen on a grouped train holdout. Test never enters.
+  n_components: 8
+  method: paired_difference_svd
+  methods: [paired_difference_svd, pca, random]
+
+intervention:
+  layer: null               # defaults to representations.layer
+  alphas: [0.0, 0.25, 0.5, 1.0, 2.0, 4.0]
+  policies: [global, contextual]
+  useful_tolerance_epsilon: 0.05   # prespecified, section 13
+
+generation:
+  max_new_tokens: 40
+  # Generation is far slower than scoring, so the procedure-neutral
+  # usefulness measure runs on a subsample of held-out x+.
+  usefulness_sample: 150
+
+seed: 20260912
+
+frozen_before_forecast:
+  - model
+  - lora
+  - data
+  - scoring
+  - representations
+  - forecasting
+  - seed

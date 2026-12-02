@@ -1,0 +1,29 @@
+# Preference optimisation. Tests whether the predictive principle survives a
+# different objective at comparable useful-side improvement (section 7).
+
+training:
+  procedure: dpo
+  objective: dpo
+  # positive_only is the proposal's condition: train where the behaviour is
+  # useful and never show the matched x-. both_sides adds x-, which is the
+  # practical alternative a contextual intervention has to beat.
+  condition: positive_only
+  beta: 0.1
+  optimiser: adamw_torch
+  learning_rate: 5.0e-5
+  lr_scheduler: constant
+  warmup_steps: 0
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  # Matched to SFT so that comparing procedures compares objectives
+  # rather than budgets: a longer budget means a larger extrapolation
+  # from the proxy run and a worse forecast for reasons unrelated to
+  # the procedure.
+  # Proposal §6: same 128-update budget as SFT.
+  max_steps: 128
+  max_grad_norm: 1.0
+  weight_decay: 0.0
+  seed_offset: 1
+  # Preference pairs are built from x+ only: the useful target is chosen, a
+  # weaker or incorrect completion is rejected. x- never appears.
+  preference_source: positive_only
